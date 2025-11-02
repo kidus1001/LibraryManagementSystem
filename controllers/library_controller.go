@@ -36,6 +36,10 @@ func StartApp () {
 			book.Status = "available"
 			library.AddBook(book)
 
+			for _, i := range library.AllMembers {
+				fmt.Println(i.BorrowedBooks)
+			}
+
 		case 2:
 			var bookID int 
 			fmt.Print("Enter the ID of the book: ")

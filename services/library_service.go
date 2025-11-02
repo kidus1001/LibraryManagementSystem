@@ -9,7 +9,7 @@ import (
 type LibraryManager interface {
 	AddBook(book models.Book)
 	RemoveBook(bookID models.Book)
-	BorrowedBook(bookId int, memberID int) error
+	BorrowBook(bookId int, memberID int) error
 	ReturnBook(bookID int, memberID int) error
 	ListAvailableBooks() []models.Book
 	ListBorrowedBooks(memberID int) []models.Book
@@ -52,12 +52,9 @@ func (l *Library) AddBook(book models.Book) {
 }
 
 func IDCheckerToRemoveBook(bookID int, lib *Library) bool {
-	for _, i := range lib.AllBooks {
-		if i.ID == bookID {
-			return true
-		}
-	}
-	return false
+	_, exists := lib.AllBooks[bookID]
+	return exists
+
 }
 
 func (l *Library) RemoveBook(bookID int) {
@@ -67,26 +64,34 @@ func (l *Library) RemoveBook(bookID int) {
 }
 
 func checkMemberIDToBorrow(memberID int, lib *Library) bool {
-	for _, i := range lib.AllMembers {
-		if i.ID == memberID {
-			return true
-		}
-	}
-	return false
+	_, exists := lib.AllMembers[memberID]
+	return exists
+}
+
+func IDCheckerToBorrowBook(bookID int, lib *Library) bool {
+	_, exists := lib.AllBooks[bookID]
+	return exists
 }
 
 func (l *Library) BorrowBook(bookID int, memberID int) error {
-	if IDCheckerToAddBook(bookID, l) && l.AllBooks[bookID].Status == "available" && checkMemberIDToBorrow(memberID, l) {
-		book := l.AllBooks[bookID]
-		book.Status = "borrowed"
-		l.AllBooks[bookID] = book
-
-		member := l.AllMembers[memberID]
-		member.BorrowedBooks = append(member.BorrowedBooks, book)
-
-		return errors.New("successfully borrowed")
+	if !IDCheckerToBorrowBook(bookID, l) {
+		return errors.New("there is no book with the given ID")
 	}
-	return errors.New("check for the ID")
+	if l.AllBooks[bookID].Status == "borrowed" {
+		return errors.New("the book is not available at the moment")
+	}
+	if !checkMemberIDToBorrow(memberID, l) {
+		return errors.New("invalid ID")
+	}
+	book := l.AllBooks[bookID]
+	book.Status = "borrowed"
+	l.AllBooks[bookID] = book
+
+	member := l.AllMembers[memberID]
+	member.BorrowedBooks = append(member.BorrowedBooks, book)
+	l.AllMembers[memberID] = member
+
+	return nil
 }
 
 func remove(slice []models.Book, book models.Book) []models.Book {
@@ -99,19 +104,20 @@ func remove(slice []models.Book, book models.Book) []models.Book {
 }
 
 func (l *Library) ReturnBook(bookID int, memberID int) error {
-	if IDCheckerToAddBook(bookID, l) && checkMemberIDToBorrow(memberID, l) && l.AllBooks[bookID].Status == "borrowed" {
+	if IDCheckerToBorrowBook(bookID, l) && checkMemberIDToBorrow(memberID, l) && l.AllBooks[bookID].Status == "borrowed" {
 		book := l.AllBooks[bookID]
 		member := l.AllMembers[memberID]
 
 		newSlice := remove(member.BorrowedBooks, book)
 		member.BorrowedBooks = newSlice
+		l.AllMembers[memberID] = member
 
 		book.Status = "available"
 		l.AllBooks[bookID] = book
 
 		return errors.New("Success")
 	}
-	return errors.New("Failure")
+	return nil
 }
 
 func (l *Library) ListAvailableBooks() []models.Book {
