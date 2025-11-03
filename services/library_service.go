@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"librarymanagementsystem/models"
+	"sync"
 )
 
 type LibraryManager interface {
@@ -13,11 +14,13 @@ type LibraryManager interface {
 	ReturnBook(bookID int, memberID int) error
 	ListAvailableBooks() []models.Book
 	ListBorrowedBooks(memberID int) []models.Book
+	// ReserveBook(bookID int, memberID int) error
 }
 
 type Library struct {
 	AllBooks   map[int]models.Book
 	AllMembers map[int]models.Member
+	Mu         sync.Mutex
 }
 
 func LibraryConstructor() *Library {
@@ -74,10 +77,12 @@ func IDCheckerToBorrowBook(bookID int, lib *Library) bool {
 }
 
 func (l *Library) BorrowBook(bookID int, memberID int) error {
+	l.Mu.Lock()
+	defer l.Mu.Unlock()
 	if !IDCheckerToBorrowBook(bookID, l) {
 		return errors.New("there is no book with the given ID")
 	}
-	if l.AllBooks[bookID].Status == "borrowed" {
+	if l.AllBooks[bookID].Status != "reserved" && l.AllBooks[bookID].Status != "available" {
 		return errors.New("the book is not available at the moment")
 	}
 	if !checkMemberIDToBorrow(memberID, l) {
@@ -146,3 +151,17 @@ func (l *Library) ListBorrowedBooks(memberID int) []models.Book {
 	}
 	return BorrowedBooks
 }
+
+// func (l *Library) ReserveBook(bookID int, memberID int) error {
+// 	if l.ResWorker == nil {
+// 		return errors.New("reservation worker not initialized")
+// 	}
+
+// 	l.ResWorker.Channel <- concurrency.ReservationRequest{
+// 		BookID:   bookID,
+// 		MemberID: memberID,
+// 	}
+
+// 	fmt.Println("Reservation request sent for processing...")
+// 	return nil
+// }
